@@ -560,6 +560,9 @@ aside .brand img { width: 40px; height: 40px; }
 .chat-composer { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.65rem; padding:.75rem 1rem; border-top:1px solid var(--line); }
 .chat-composer textarea { resize:vertical; min-height:52px; }
 .chat-composer button { align-self:end; min-height:52px; }
+.chat-send-button { width:52px; min-width:52px; height:52px; display:grid; place-items:center; padding:0 !important; border-radius:10px; }
+.chat-send-button svg { width:22px; height:22px; fill:currentColor; }
+.chat-send-spinner { width:19px; height:19px; border:2px solid currentColor; border-top-color:transparent; border-radius:50%; animation:spin .65s linear infinite; }
 .chat-empty { display:grid; place-content:center; min-height:560px; padding:2rem; text-align:center; }
 .chat-empty h2 { margin-bottom:.35rem; }
 html[data-theme=classic] .chat-layout,

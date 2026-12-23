@@ -322,7 +322,19 @@ export default function ChatPanel({ people, contacts, selectedEmployeeId, initia
                 rows={2}
                 aria-label="Message"
               />
-              <button type="submit" disabled={busy || !draft.trim()}>{busy ? 'Sending…' : 'Send'}</button>
+              <button
+                type="submit"
+                className="chat-send-button"
+                disabled={busy || !draft.trim()}
+                aria-label={busy ? 'Sending message' : 'Send message'}
+                title={busy ? 'Sending…' : 'Send'}
+              >
+                {busy
+                  ? <span className="chat-send-spinner" aria-hidden="true" />
+                  : <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M4 20 20 12 4 4v6l11 2-11 2v6Z" />
+                    </svg>}
+              </button>
             </form>
           </>
         )}
