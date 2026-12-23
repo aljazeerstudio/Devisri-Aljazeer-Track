@@ -1,5 +1,10 @@
 import { Pool } from 'pg';
-export const db = new Pool({ connectionString: process.env.DATABASE_URL });
+export const db = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === 'production'
+    ? { rejectUnauthorized: false }
+    : undefined,
+});
 
 let resetRequestSchema: Promise<void> | null = null;
 let leadsSchema: Promise<void> | null = null;

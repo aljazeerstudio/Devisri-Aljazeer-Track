@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { hasLeadsAccess, requireUser } from '@/lib/auth';
-import { db } from '@/lib/db';
+import { db, ensureLeadsSchema, ensureTaskSchema } from '@/lib/db';
 import { Shell, Table, TODAY } from '@/lib/ui';
 
 export default async function Dashboard() {
   const user = await requireUser();
+  await ensureTaskSchema();
   const boss = user.role !== 'employee';
   const own = boss ? null : user.id; // employees see only their own figures
   const { rows: [s] } = await db.query(
@@ -27,9 +28,13 @@ export default async function Dashboard() {
   const missing = boss ? (await db.query(
     `SELECT full_name AS "Employee", employee_id AS "ID" FROM users u WHERE is_active
      AND NOT EXISTS (SELECT 1 FROM eod_reports e WHERE e.user_id=u.id AND work_date=${TODAY}) ORDER BY 1`)).rows : [];
-  const leads = hasLeadsAccess(user) ? (await db.query(
-    `SELECT status AS "Stage", count(*)::int AS "Leads", COALESCE(sum(deal_value),0) AS "Value"
-     FROM leads GROUP BY status ORDER BY 2 DESC`)).rows : null;
+  let leads = null;
+  if (hasLeadsAccess(user)) {
+    await ensureLeadsSchema();
+    leads = (await db.query(
+      `SELECT status AS "Stage", count(*)::int AS "Leads", COALESCE(sum(deal_value),0) AS "Value"
+       FROM leads GROUP BY status ORDER BY 2 DESC`)).rows;
+  }
   const max = Math.max(1, ...week.map(w => w.n));
   const percent = Number(s.total) ? Math.round(Number(s.done) / Number(s.total) * 100) : 0;
   const cards = [
