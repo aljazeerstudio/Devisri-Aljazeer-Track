@@ -1,0 +1,1 @@
+Put the company logo in this folder, named logo.png
