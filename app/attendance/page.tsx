@@ -131,39 +131,6 @@ async function checkTodayAttendanceStatus() {
   return null;
 }
 
-async function saveAttendanceLog(f: FormData) {
-  'use server';
-  await requireRole('admin');
-  const employeeId = Number(f.get('employee'));
-  const workDate = String(f.get('work_date') ?? '');
-  const checkInValue = String(f.get('check_in') ?? '');
-  const checkOutValue = String(f.get('check_out') ?? '');
-  if (!Number.isInteger(employeeId) || employeeId < 1 || !/^\d{4}-\d{2}-\d{2}$/.test(workDate) || !checkInValue)
-    redirect(message('Choose an employee, date and check-in time.'));
-  const checkIn = new Date(checkInValue);
-  if (Number.isNaN(checkIn.getTime()))
-    redirect(message('Enter a valid check-in time.'));
-  const checkOut = checkOutValue ? new Date(checkOutValue) : null;
-  if (checkOut && Number.isNaN(checkOut.getTime()))
-    redirect(message('Enter a valid check-out time.'));
-  if (checkOut && checkOut.getTime() < checkIn.getTime())
-    redirect(message('Check-out cannot be before check-in.'));
-  await ensureAttendanceSchema();
-  const employee = await db.query('SELECT 1 FROM users WHERE id=$1 AND is_active', [employeeId]);
-  if (!employee.rowCount) redirect(message('Employee not found.'));
-  await db.query(
-    `INSERT INTO attendance (user_id, work_date, check_in, check_out)
-     VALUES ($1,$2::date,$3,$4)
-     ON CONFLICT (user_id, work_date) DO UPDATE
-       SET check_in=EXCLUDED.check_in, check_out=EXCLUDED.check_out,
-           check_in_latitude=NULL, check_in_longitude=NULL, check_in_accuracy_m=NULL,
-           check_out_latitude=NULL, check_out_longitude=NULL, check_out_accuracy_m=NULL`,
-    [employeeId, workDate, checkIn.toISOString(), checkOut?.toISOString() ?? null],
-  );
-  revalidatePath('/attendance');
-  redirect(message('Attendance check-in log updated.'));
-}
-
 export default async function Attendance({ searchParams }: { searchParams: Promise<{ month?: string; emp?: string; msg?: string }> }) {
   const user = await requireUser();
   const q = await searchParams;
@@ -171,10 +138,6 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
   const canMark = user.role === 'employee' || user.role === 'management';
   const settings = getLocationSettings();
   await ensureAttendanceSchema();
-  const employees = boss ? (await db.query(
-    'SELECT id, full_name, employee_id FROM users WHERE is_active AND employee_id NOT LIKE $1 ORDER BY full_name',
-    ['DELETED-%'],
-  )).rows : [];
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(q.month ?? '') ? q.month : null;
   const todayRecord = user.role === 'employee'
     ? (await db.query<{ check_in: string; check_out: string | null }>(
@@ -237,23 +200,6 @@ export default async function Attendance({ searchParams }: { searchParams: Promi
           <form action={managementCheckIn}><button>Check in</button></form>
           <form action={managementCheckOut}><button>Check out</button></form>
         </div>
-      )}
-      {user.role === 'admin' && (
-        <section>
-          <h2>Edit Check-in Log</h2>
-          <p className="sub">Add or change an employee's check-in and check-out times.</p>
-          <form action={saveAttendanceLog} className="row">
-            <select name="employee" aria-label="Employee" required defaultValue="">
-              <option value="" disabled>Select employee</option>
-              {employees.map((employee: { id: number; full_name: string; employee_id: string }) =>
-                <option key={employee.id} value={employee.id}>{employee.full_name} · {employee.employee_id}</option>)}
-            </select>
-            <input name="work_date" type="date" aria-label="Work date" required />
-            <input name="check_in" type="datetime-local" aria-label="Check-in time" required />
-            <input name="check_out" type="datetime-local" aria-label="Check-out time" />
-            <button>Save attendance log</button>
-          </form>
-        </section>
       )}
       <form className="row">
         <input type="month" name="month" aria-label="Month" defaultValue={month ?? ''} />
